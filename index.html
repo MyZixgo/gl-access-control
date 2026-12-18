@@ -21,7 +21,7 @@
         }
 
         .card {
-            background: #fff;
+            background: white;
             max-width: 420px;
             margin: 20px auto;
             padding: 25px;
@@ -90,6 +90,7 @@
             margin-top: 15px;
             text-align: center;
             font-size: 14px;
+            line-height: 1.6;
         }
     </style>
 </head>
@@ -108,11 +109,6 @@
         กำลังตรวจสอบ LINE...
     </div>
 
-    <!-- ซ่อน LINE User ID จากหน้าจอ -->
-    <div class="info hidden" id="lineUserId">
-        LINE User ID: -
-    </div>
-
     <!-- Register -->
     <div id="registerPage" class="hidden">
 
@@ -124,13 +120,14 @@
             placeholder="กรอกรหัสพนักงาน"
             inputmode="numeric"
             maxlength="10"
+            autocomplete="off"
         >
 
         <button id="registerButton" disabled>
             ตรวจสอบสิทธิ์และลงทะเบียน
         </button>
 
-        <div class="message" id="registerMessage"></div>
+        <div class="message" id="registerMessage" role="status"></div>
 
     </div>
 
@@ -152,6 +149,10 @@
 <script>
 const LIFF_ID = "2013244799-Td4Ku05H";
 
+// สำหรับการทดสอบเท่านั้น
+// ห้ามเผยแพร่ HTTP Trigger URL จริงใน GitHub Public
+const FLOW_URL = "";
+
 let currentLineUserId = "";
 let currentLineIDToken = "";
 
@@ -160,17 +161,21 @@ function getMode() {
     return params.get("mode") || "register";
 }
 
+function showMessage(text, color = "#333") {
+    const message = document.getElementById("registerMessage");
+    message.textContent = text;
+    message.style.color = color;
+}
+
 async function initializeLIFF() {
 
     const lineStatus = document.getElementById("lineStatus");
-    const lineUserId = document.getElementById("lineUserId");
     const registerPage = document.getElementById("registerPage");
     const passwordPage = document.getElementById("passwordPage");
     const registerButton = document.getElementById("registerButton");
     const pageTitle = document.getElementById("pageTitle");
 
     try {
-
         await liff.init({
             liffId: LIFF_ID
         });
@@ -186,21 +191,15 @@ async function initializeLIFF() {
         }
 
         const profile = await liff.getProfile();
+
         currentLineUserId = profile.userId;
         currentLineIDToken = liff.getIDToken();
-        
+
         if (!currentLineIDToken) {
             throw new Error("ไม่สามารถรับ LINE ID Token ได้");
         }
-        
-        // เก็บ LINE User ID ไว้ใช้งานภายใน
-        currentLineUserId = profile.userId;
 
         lineStatus.textContent = "✅ เชื่อมต่อ LINE สำเร็จ";
-
-        // เก็บข้อมูลใน HTML แต่ไม่แสดงบนหน้าจอ
-        lineUserId.textContent =
-            "LINE User ID: " + currentLineUserId;
 
         const mode = getMode();
 
@@ -218,36 +217,79 @@ async function initializeLIFF() {
         }
 
     } catch (error) {
-
         lineStatus.textContent = "❌ เชื่อมต่อ LINE ไม่สำเร็จ";
-
-        document.getElementById("registerMessage").textContent =
-            error.message;
-
+        showMessage(error.message, "red");
     }
 }
 
-document.getElementById("registerButton").addEventListener("click", function() {
+document.getElementById("registerButton").addEventListener("click", async function() {
 
-    const employeeId =
-        document.getElementById("employeeId").value.trim();
-
-    const message =
-        document.getElementById("registerMessage");
+    const employeeId = document.getElementById("employeeId").value.trim();
+    const button = document.getElementById("registerButton");
 
     if (!employeeId) {
-
-        message.textContent = "กรุณากรอกรหัสพนักงาน";
-        message.style.color = "red";
-
+        showMessage("กรุณากรอกรหัสพนักงาน", "red");
         return;
     }
 
-    message.textContent =
-        "หน้าลงทะเบียนพร้อมใช้งาน รอเชื่อมต่อ Power Automate";
+    if (!/^[0-9]{1,10}$/.test(employeeId)) {
+        showMessage("รหัสพนักงานต้องเป็นตัวเลขเท่านั้น", "red");
+        return;
+    }
 
-    message.style.color = "green";
+    if (!currentLineIDToken) {
+        showMessage("ไม่สามารถยืนยันตัวตน LINE ได้", "red");
+        return;
+    }
 
+    if (!FLOW_URL) {
+        showMessage("ยังไม่ได้กำหนดการเชื่อมต่อ Power Automate", "#b26a00");
+        return;
+    }
+
+    button.disabled = true;
+    showMessage("กำลังตรวจสอบสิทธิ์...", "#555");
+
+    try {
+        const response = await fetch(FLOW_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                EmployeeID: employeeId,
+                LINEIDToken: currentLineIDToken
+            })
+        });
+
+        const result = await response.json();
+
+        if (response.ok && result.success === true) {
+            showMessage("✅ ลงทะเบียนสำเร็จ", "green");
+        } else {
+            const messages = {
+                INVALID_REQUEST: "ข้อมูลลงทะเบียนไม่ครบ",
+                EMPLOYEE_NOT_FOUND: "ไม่พบรหัสพนักงาน",
+                REGISTRATION_NOT_ALLOWED: "ไม่มีสิทธิ์ลงทะเบียน หรือเคยลงทะเบียนแล้ว",
+                LINE_ALREADY_REGISTERED: "บัญชี LINE นี้ลงทะเบียนแล้ว"
+            };
+
+            showMessage(
+                messages[result.status] ||
+                result.message ||
+                "ไม่สามารถลงทะเบียนได้",
+                "red"
+            );
+        }
+
+    } catch (error) {
+        showMessage(
+            "ไม่สามารถเชื่อมต่อ Power Automate ได้ กรุณาตรวจสอบการเชื่อมต่อ",
+            "red"
+        );
+    } finally {
+        button.disabled = false;
+    }
 });
 
 initializeLIFF();
