@@ -99,6 +99,7 @@
 <div class="card">
 
     <h2>GL Access Control</h2>
+
     <p class="subtitle" id="pageTitle">
         กำลังเชื่อมต่อ LINE...
     </p>
@@ -107,7 +108,8 @@
         กำลังตรวจสอบ LINE...
     </div>
 
-    <div class="info" id="lineUserId">
+    <!-- ซ่อน LINE User ID จากหน้าจอ -->
+    <div class="info hidden" id="lineUserId">
         LINE User ID: -
     </div>
 
@@ -174,18 +176,24 @@ async function initializeLIFF() {
 
         if (!liff.isLoggedIn()) {
             lineStatus.textContent = "กำลังเข้าสู่ระบบ LINE...";
+
             liff.login({
                 redirectUri: window.location.href
             });
+
             return;
         }
 
         const profile = await liff.getProfile();
 
+        // เก็บ LINE User ID ไว้ใช้งานภายใน
         currentLineUserId = profile.userId;
 
         lineStatus.textContent = "✅ เชื่อมต่อ LINE สำเร็จ";
-        lineUserId.textContent = "LINE User ID: " + currentLineUserId;
+
+        // เก็บข้อมูลใน HTML แต่ไม่แสดงบนหน้าจอ
+        lineUserId.textContent =
+            "LINE User ID: " + currentLineUserId;
 
         const mode = getMode();
 
@@ -205,6 +213,7 @@ async function initializeLIFF() {
     } catch (error) {
 
         lineStatus.textContent = "❌ เชื่อมต่อ LINE ไม่สำเร็จ";
+
         document.getElementById("registerMessage").textContent =
             error.message;
 
@@ -213,12 +222,17 @@ async function initializeLIFF() {
 
 document.getElementById("registerButton").addEventListener("click", function() {
 
-    const employeeId = document.getElementById("employeeId").value.trim();
-    const message = document.getElementById("registerMessage");
+    const employeeId =
+        document.getElementById("employeeId").value.trim();
+
+    const message =
+        document.getElementById("registerMessage");
 
     if (!employeeId) {
+
         message.textContent = "กรุณากรอกรหัสพนักงาน";
         message.style.color = "red";
+
         return;
     }
 
