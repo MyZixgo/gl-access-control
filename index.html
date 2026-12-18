@@ -4,9 +4,83 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>GL Access Control</title>
+
+    <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f6f8;
+            padding: 25px;
+            text-align: center;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            max-width: 420px;
+            margin: 30px auto;
+            box-shadow: 0 3px 12px #0002;
+        }
+
+        h2 { color: #06c755; }
+
+        .info {
+            background: #f0f0f0;
+            padding: 12px;
+            border-radius: 8px;
+            margin-top: 15px;
+            overflow-wrap: anywhere;
+        }
+    </style>
 </head>
+
 <body>
+
+<div class="card">
     <h2>GL Access Control</h2>
     <p>LINE Authentication Portal</p>
+
+    <div class="info" id="status">
+        กำลังเชื่อมต่อ LINE...
+    </div>
+
+    <div class="info" id="userId">
+        LINE User ID: -
+    </div>
+</div>
+
+<script>
+const LIFF_ID = "2013244799-Td4Ku05H";
+
+async function initializeLIFF() {
+    const status = document.getElementById("status");
+    const userId = document.getElementById("userId");
+
+    try {
+        await liff.init({ liffId: LIFF_ID });
+
+        if (!liff.isLoggedIn()) {
+            status.textContent = "กำลังเข้าสู่ระบบ LINE...";
+            liff.login({
+                redirectUri: window.location.href
+            });
+            return;
+        }
+
+        const profile = await liff.getProfile();
+
+        status.textContent = "เชื่อมต่อ LINE สำเร็จ";
+        userId.textContent = "LINE User ID: " + profile.userId;
+
+    } catch (error) {
+        status.textContent = "เกิดข้อผิดพลาด: " + error.message;
+    }
+}
+
+initializeLIFF();
+</script>
+
 </body>
 </html>
