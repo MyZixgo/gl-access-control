@@ -8,30 +8,88 @@
     <script src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
 
     <style>
+        * {
+            box-sizing: border-box;
+        }
+
         body {
+            margin: 0;
+            padding: 20px;
             font-family: Arial, sans-serif;
             background: #f4f6f8;
-            padding: 25px;
-            text-align: center;
+            color: #333;
         }
 
         .card {
-            background: white;
-            padding: 25px;
-            border-radius: 12px;
+            background: #fff;
             max-width: 420px;
-            margin: 30px auto;
+            margin: 20px auto;
+            padding: 25px;
+            border-radius: 14px;
             box-shadow: 0 3px 12px #0002;
         }
 
-        h2 { color: #06c755; }
+        h2 {
+            text-align: center;
+            color: #06c755;
+            margin-top: 0;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 25px;
+        }
 
         .info {
-            background: #f0f0f0;
+            background: #f0f3f5;
             padding: 12px;
             border-radius: 8px;
-            margin-top: 15px;
+            margin-bottom: 15px;
+            font-size: 13px;
             overflow-wrap: anywhere;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+        }
+
+        input {
+            width: 100%;
+            padding: 13px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 16px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #06c755;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        button:disabled {
+            background: #aaa;
+            cursor: not-allowed;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .message {
+            margin-top: 15px;
+            text-align: center;
+            font-size: 14px;
         }
     </style>
 </head>
@@ -39,30 +97,83 @@
 <body>
 
 <div class="card">
-    <h2>GL Access Control</h2>
-    <p>LINE Authentication Portal</p>
 
-    <div class="info" id="status">
+    <h2>GL Access Control</h2>
+    <p class="subtitle" id="pageTitle">
         กำลังเชื่อมต่อ LINE...
+    </p>
+
+    <div class="info" id="lineStatus">
+        กำลังตรวจสอบ LINE...
     </div>
 
-    <div class="info" id="userId">
+    <div class="info" id="lineUserId">
         LINE User ID: -
     </div>
+
+    <!-- Register -->
+    <div id="registerPage" class="hidden">
+
+        <label for="employeeId">รหัสพนักงาน</label>
+
+        <input
+            type="text"
+            id="employeeId"
+            placeholder="กรอกรหัสพนักงาน"
+            inputmode="numeric"
+            maxlength="10"
+        >
+
+        <button id="registerButton" disabled>
+            ตรวจสอบสิทธิ์และลงทะเบียน
+        </button>
+
+        <div class="message" id="registerMessage"></div>
+
+    </div>
+
+    <!-- Password -->
+    <div id="passwordPage" class="hidden">
+
+        <p style="text-align:center;">
+            ระบบขอรหัสเข้าใช้งาน
+        </p>
+
+        <div class="info">
+            อยู่ระหว่างการพัฒนา
+        </div>
+
+    </div>
+
 </div>
 
 <script>
 const LIFF_ID = "2013244799-Td4Ku05H";
 
+let currentLineUserId = "";
+
+function getMode() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get("mode") || "register";
+}
+
 async function initializeLIFF() {
-    const status = document.getElementById("status");
-    const userId = document.getElementById("userId");
+
+    const lineStatus = document.getElementById("lineStatus");
+    const lineUserId = document.getElementById("lineUserId");
+    const registerPage = document.getElementById("registerPage");
+    const passwordPage = document.getElementById("passwordPage");
+    const registerButton = document.getElementById("registerButton");
+    const pageTitle = document.getElementById("pageTitle");
 
     try {
-        await liff.init({ liffId: LIFF_ID });
+
+        await liff.init({
+            liffId: LIFF_ID
+        });
 
         if (!liff.isLoggedIn()) {
-            status.textContent = "กำลังเข้าสู่ระบบ LINE...";
+            lineStatus.textContent = "กำลังเข้าสู่ระบบ LINE...";
             liff.login({
                 redirectUri: window.location.href
             });
@@ -71,13 +182,52 @@ async function initializeLIFF() {
 
         const profile = await liff.getProfile();
 
-        status.textContent = "เชื่อมต่อ LINE สำเร็จ";
-        userId.textContent = "LINE User ID: " + profile.userId;
+        currentLineUserId = profile.userId;
+
+        lineStatus.textContent = "✅ เชื่อมต่อ LINE สำเร็จ";
+        lineUserId.textContent = "LINE User ID: " + currentLineUserId;
+
+        const mode = getMode();
+
+        if (mode === "password") {
+
+            pageTitle.textContent = "🔑 ขอรหัสเข้าใช้งาน";
+            passwordPage.classList.remove("hidden");
+
+        } else {
+
+            pageTitle.textContent = "📝 ลงทะเบียนพนักงาน";
+            registerPage.classList.remove("hidden");
+            registerButton.disabled = false;
+
+        }
 
     } catch (error) {
-        status.textContent = "เกิดข้อผิดพลาด: " + error.message;
+
+        lineStatus.textContent = "❌ เชื่อมต่อ LINE ไม่สำเร็จ";
+        document.getElementById("registerMessage").textContent =
+            error.message;
+
     }
 }
+
+document.getElementById("registerButton").addEventListener("click", function() {
+
+    const employeeId = document.getElementById("employeeId").value.trim();
+    const message = document.getElementById("registerMessage");
+
+    if (!employeeId) {
+        message.textContent = "กรุณากรอกรหัสพนักงาน";
+        message.style.color = "red";
+        return;
+    }
+
+    message.textContent =
+        "หน้าลงทะเบียนพร้อมใช้งาน รอเชื่อมต่อ Power Automate";
+
+    message.style.color = "green";
+
+});
 
 initializeLIFF();
 </script>
