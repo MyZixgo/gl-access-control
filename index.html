@@ -153,6 +153,7 @@
 const LIFF_ID = "2013244799-Td4Ku05H";
 
 let currentLineUserId = "";
+let currentLineIDToken = "";
 
 function getMode() {
     const params = new URLSearchParams(window.location.search);
@@ -185,7 +186,13 @@ async function initializeLIFF() {
         }
 
         const profile = await liff.getProfile();
-
+        currentLineUserId = profile.userId;
+        currentLineIDToken = liff.getIDToken();
+        
+        if (!currentLineIDToken) {
+            throw new Error("ไม่สามารถรับ LINE ID Token ได้");
+        }
+        
         // เก็บ LINE User ID ไว้ใช้งานภายใน
         currentLineUserId = profile.userId;
 
